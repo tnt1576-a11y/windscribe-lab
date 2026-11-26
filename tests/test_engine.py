@@ -151,7 +151,7 @@ class FakeSettingsController:
         return None
     def begin(self, original):
         if self.fail_begin:
-            raise SettingsError("Existing recovery backup")
+            raise SettingsError("Backup storage unavailable")
     def apply(self, profile):
         self.applied.append(profile)
         return "registry_readback_after_restart"
@@ -194,7 +194,7 @@ def test_managed_pause_restores_settings_and_leaves_interrupted_route_pending(tm
     assert all(r is None for _, _, r in store.tasks(run))
 
 
-def test_existing_recovery_does_not_trigger_unrequested_restore(tmp_path, qapp):
+def test_backup_preparation_failure_does_not_trigger_unrequested_restore(tmp_path, qapp):
     store, run, profiles = managed_session(tmp_path)
     FakeSettingsController.instances, FakeSettingsController.fail_begin = [], True
     with patch("windscribe_lab.engine.Client", FakeClient), patch("windscribe_lab.engine.SettingsController", FakeSettingsController):

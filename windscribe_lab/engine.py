@@ -572,37 +572,3 @@ class Runner(QThread):
             self.store.set_state(self.run_id, state)
             self.finished_run.emit({"state": state, "error": error, "cleanup_error": cleanup_error, "kept": keep,
                                     "settings_retained": bool(controller and owns_settings and keep)})
-
-
-class SettingsRecovery(QThread):
-    recovered = Signal(dict)
-
-    def __init__(self, path: str, directory: Path, action="restore", reviewed_current=None):
-        super().__init__()
-        self.path, self.directory = path, directory
-        self.action, self.reviewed_current = action, reviewed_current
-
-    def run(self):
-        try:
-            client = Client(self.path)
-            controller = SettingsController(client, self.directory)
-            if self.action == "keep_current":
-                archive = controller.keep_current(self.reviewed_current)
-                self.recovered.emit({"ok": True, "kept_current": True, "archive": str(archive)})
-                return
-            original = controller.restore(clear=False, reviewed_current=self.reviewed_current)
-            if original:
-                # A kept route or crash may have left a different connection active.
-                client.disconnect()
-                if original["state"] == "connected":
-                    nickname = re.split(r"\s+-\s+", original["location"])[-1]
-                    state = client.connect(nickname, original["protocol"], original["port"], 30)
-                    if (state.protocol != original["protocol"] or state.port != original["port"]
-                            or state.location.casefold() != original["location"].casefold()):
-                        raise ClientError("Settings restored, but the original connection could not be verified.")
-                if client.status().firewall != original["firewall"]:
-                    raise ClientError("Settings restored; review the changed firewall state in Windscribe. Recovery information retained.")
-                controller.clear_recovery()
-            self.recovered.emit({"ok": True})
-        except Exception as exc:
-            self.recovered.emit({"error": str(exc)})

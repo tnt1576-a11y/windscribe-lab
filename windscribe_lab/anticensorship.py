@@ -271,16 +271,20 @@ class SettingsController:
             raise SettingsError("Recovery backup verification failed. No settings change is allowed.")
 
     def begin(self, connection: dict):
-        if self.path.exists():
-            raise SettingsError("An original-settings recovery backup exists. Use Anti-censorship → Review settings recovery before a new managed run.")
         doc = self.inspect()
         doc.current.validate()  # Ensure the baseline can be restored before changing it.
-        self.journal = {"format": 1, "version": list(self.host.version()), "original_cipher": self.registry.read(),
-                        "original": asdict(doc.current), "expected": asdict(doc.current),
-                        "phase": "prepared", "connection": connection}
+        journal = {"format": 1, "version": list(self.host.version()), "original_cipher": self.registry.read(),
+                   "original": asdict(doc.current), "expected": asdict(doc.current),
+                   "phase": "prepared", "connection": connection}
         # Do not save potentially changed settings from between the two reads.
-        if EngineDocument.from_registry(self.journal["original_cipher"]).plain != doc.plain:
+        if EngineDocument.from_registry(journal["original_cipher"]).plain != doc.plain:
             raise SettingsError("Windscribe settings changed during backup preparation. Retry.")
+        if self.path.exists():
+            # A kept route, interrupted run, or old unreadable backup must not
+            # require a manual review. Preserve it without replaying its settings.
+            self.archive_pending()
+            self.logger("Previous settings backup archived. Starting from current Windscribe settings.")
+        self.journal = journal
         self._save()
 
     def _load(self):
@@ -389,6 +393,10 @@ class SettingsController:
             raise SettingsError("No active recovery backup was found.")
         if EngineDocument.from_registry(self.registry.read()).current != reviewed_current:
             raise SettingsError("Settings changed after the recovery review. Review the new values before proceeding.")
+        return self.archive_pending()
+
+    def archive_pending(self):
+        """Preserve a previous backup verbatim, without loading or applying it."""
         data = self.path.read_bytes()
         archive_dir = self.path.parent / "recovery-archives"
         archive_dir.mkdir(exist_ok=True)

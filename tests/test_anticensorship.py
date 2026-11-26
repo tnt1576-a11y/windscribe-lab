@@ -383,13 +383,15 @@ def test_version_and_backup_failures_prevent_writes(tmp_path):
     assert registry.writes == 0 and host.stops == 0
 
 
-def test_existing_backup_is_never_replaced(tmp_path):
+def test_existing_backup_is_archived_automatically_before_new_run(tmp_path):
     ctrl, registry, host, client = controller(tmp_path)
     ctrl.begin({})
     original_backup = ctrl.path.read_bytes()
-    with pytest.raises(SettingsError, match="backup exists"):
-        ctrl.begin({})
-    assert ctrl.path.read_bytes() == original_backup and registry.writes == 0
+    ctrl.begin({"state": "disconnected"})
+    archives = list((tmp_path / "recovery-archives").glob("*.dpapi"))
+    assert len(archives) == 1 and archives[0].read_bytes() == original_backup
+    assert ctrl.journal["connection"] == {"state": "disconnected"}
+    assert ctrl.path.exists() and registry.writes == 0 and host.stops == 0
 
 
 def test_invalid_preset_is_rejected_before_restart(tmp_path):

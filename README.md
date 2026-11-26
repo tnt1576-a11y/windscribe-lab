@@ -62,7 +62,7 @@ HTML reports work offline and include search, filters, sorting, settings details
 
 ## Recovery and privacy
 
-If recovery needs attention, open **Test setup → Anti-censorship → Review recovery** to restore the original settings or keep the current ones. Keep the recovery backup until you have made that choice.
+Starting a new automatic-settings test uses your current Windscribe settings as its baseline. Any backup left by an earlier run is archived automatically, with no recovery review required. Normal restoration at pause or completion still restores that run's baseline, unless you choose to keep a working route connected. If restoration fails, Lab reports the failure; the next run can start from the settings currently in Windscribe.
 
 Live sessions are saved in `%LOCALAPPDATA%\WindscribeLab\live`. Reports contain your labels, notes and results, so review them before sharing.
 

@@ -17,10 +17,8 @@ from PySide6.QtWidgets import (
 
 from . import __version__
 from .catalog import parse_catalog, refresh_catalog
-from .engine import Discovery, Runner, SettingsRecovery
+from .engine import Discovery, Runner
 from .antischema import AntiCensorship, KNOWN_PRESETS, SettingsError
-from .anticensorship import RECOVERY_FILE, SettingsController
-from .engine import Client
 from .models import PROTOCOLS, Result, Route, RunConfig, make_plan
 from .storage import Store
 from .theme import MUTED, line_icon, app_icon
@@ -113,7 +111,6 @@ class MainWindow(QMainWindow):
         self.store = Store(data_dir)
         self.demo = demo
         self.runner = self.discovery = self.catalog_job = None
-        self.recovery = None
         self.export_job = None
         self.anti_profiles = []
         self.anti_presets = list(KNOWN_PRESETS)
@@ -136,8 +133,6 @@ class MainWindow(QMainWindow):
         self.update_plan_count()
         self.set_page(0)
         self.log("Simulation ready." if demo else "Ready.")
-        if not demo and (self.data_dir / RECOVERY_FILE).exists():
-            self.notice.setText("Saved settings available. Test setup → Anti-censorship → Review recovery.")
         if not demo:
             QTimer.singleShot(300, self.check_client)
 
@@ -524,14 +519,6 @@ class MainWindow(QMainWindow):
         self.anti_table.horizontalHeader().setStretchLastSection(False)
         self.anti_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         layout.addWidget(self.anti_table, 1)
-        recovery = QHBoxLayout()
-        recovery.addStretch()
-        self.recover_button = button("Review recovery", self.recover_settings, "small")
-        pending = not self.demo and (self.data_dir / RECOVERY_FILE).exists()
-        self.recover_button.setVisible(pending)
-        self.recover_button.setEnabled(pending)
-        recovery.addWidget(self.recover_button)
-        layout.addLayout(recovery)
         self.setup_tabs.addTab(page, "Anti-censorship")
 
     def add_anti(self):
@@ -582,51 +569,6 @@ class MainWindow(QMainWindow):
                 self.anti_table.setItem(row, col, QTableWidgetItem(text))
         self.anti_count.setText(f"{len(self.anti_profiles)} combinations")
         self.update_plan_count()
-
-    def recover_settings(self):
-        if self.demo or self.busy() or not (self.data_dir / RECOVERY_FILE).exists():
-            return
-        try:
-            controller = SettingsController(Client(self.cli_input.text()), self.data_dir)
-            summary = controller.recovery_summary()
-        except Exception as exc:
-            self.show_error(str(exc))
-            return
-        current = AntiCensorship(**summary["current"])
-        dialog = QMessageBox(self)
-        dialog.setWindowTitle("Review Windscribe settings recovery")
-        dialog.setTextFormat(Qt.TextFormat.PlainText)
-        dialog.setText("Current settings differ from the saved run." if summary["conflict"] else "A settings recovery backup is pending.")
-        dialog.setInformativeText(
-            f"Original: {AntiCensorship(**summary['original']).label}\n"
-            f"Last tested: {AntiCensorship(**summary['expected']).label}\n"
-            f"Current: {current.label}\n\n"
-            "Restore original: restores the saved settings and connection; Windscribe may restart.\n\n"
-            "Keep current: leaves Windscribe untouched and archives the encrypted original backup so you can start a new run."
-        )
-        restore_button = dialog.addButton("Restore original", QMessageBox.ButtonRole.AcceptRole)
-        keep_button = dialog.addButton("Keep current settings", QMessageBox.ButtonRole.ActionRole)
-        cancel_button = dialog.addButton(QMessageBox.StandardButton.Cancel)
-        dialog.setDefaultButton(cancel_button)
-        dialog.exec()
-        if dialog.clickedButton() not in (restore_button, keep_button):
-            return
-        action = "keep_current" if dialog.clickedButton() == keep_button else "restore"
-        self.recovery = SettingsRecovery(self.cli_input.text(), self.data_dir, action, current)
-        self.recovery.recovered.connect(self.recovery_done)
-        self.recovery.finished.connect(lambda: self.set_busy(False))
-        self.set_busy(True, operation="recovery")
-        self.recovery.start()
-        self.notice.setText("Keeping current settings and archiving the original backup…" if action == "keep_current" else
-                            "Restoring original Windscribe settings and connection…")
-
-    def recovery_done(self, payload):
-        if payload.get("error"):
-            self.show_error(payload["error"])
-        elif payload.get("kept_current"):
-            self.notice.setText("Current Windscribe settings kept. The encrypted original backup was archived. You can start a new managed run.")
-        else:
-            self.notice.setText("Original anti-censorship settings and connection restored.")
 
     def build_protocols(self):
         selected = self.selected_protocols() if self.port_checks else {"wireguard": [443], "tcp": [443], "stealth": [443]}
@@ -946,7 +888,7 @@ class MainWindow(QMainWindow):
             self.refresh_history()
 
     def busy(self):
-        return any(job and job.isRunning() for job in (self.runner, self.discovery, self.catalog_job, self.recovery))
+        return any(job and job.isRunning() for job in (self.runner, self.discovery, self.catalog_job))
 
     def invalidate_client(self):
         self.ports_verified = False
@@ -1002,7 +944,7 @@ class MainWindow(QMainWindow):
             self.ports_caption.setText(f"{sum(len(p) for p in self.ports.values())} protocol/port pairs verified")
             self.log("Client ready. Ports loaded.")
             if self.notice.text().startswith("Waiting for Windscribe"):
-                self.notice.setText("Saved settings available. Review recovery in Anti-censorship." if (self.data_dir / RECOVERY_FILE).exists() else "")
+                self.notice.setText("")
             if payload.get("anti_current"):
                 self.anti_current = payload["anti_current"]
                 self.anti_presets = payload["anti_presets"]
@@ -1143,7 +1085,7 @@ class MainWindow(QMainWindow):
         elif payload["error"]:
             self.notice.setText("")
         else:
-            self.notice.setText("Working settings kept. Review recovery to restore."
+            self.notice.setText("Working settings kept. You can start another test."
                                 if payload.get("settings_retained") else "")
 
     def set_busy(self, busy, operation="run"):
@@ -1158,8 +1100,6 @@ class MainWindow(QMainWindow):
         self.resume_button.setEnabled(not busy and bool(self.active_run) and any(r is None for _, _, r in self.store.tasks(self.active_run)))
         self.resume_button.setVisible(self.resume_button.isEnabled())
         self.best_button.setEnabled(not busy and self.best_record() is not None)
-        self.recover_button.setEnabled(not busy and not self.demo and (self.data_dir / RECOVERY_FILE).exists())
-        self.recover_button.setVisible(not self.demo and (self.data_dir / RECOVERY_FILE).exists())
         self.history_open.setEnabled(not busy and self.history_table.currentRow() >= 0)
 
     def reload_results(self):
