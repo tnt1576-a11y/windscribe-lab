@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from . import __version__
 from .catalog import parse_catalog, refresh_catalog
 from .engine import Discovery, Runner
+from .anticensorship import SUPPORTED_VERSION_TEXT
 from .antischema import AntiCensorship, KNOWN_PRESETS, SettingsError
 from .models import PROTOCOLS, Result, Route, RunConfig, make_plan
 from .storage import Store
@@ -1317,7 +1318,7 @@ class MainWindow(QMainWindow):
             "Uses your installed official Windscribe client.\n"
             "Connectivity checks: Cloudflare, ipify, and 1.1.1.1. These services see the request IP.\n"
             "Optional download samples use Cloudflare.\n"
-            "Automatic anti-censorship settings support Windscribe 2.24.13 and 2.25.8.\n"
+            f"Windscribe versions supporting automatic anti-censorship settings: {SUPPORTED_VERSION_TEXT}.\n"
             f"Local data: {self.data_dir}\n\n"
             "See README and THIRD_PARTY.md for behavior, limitations, and licenses."
         )

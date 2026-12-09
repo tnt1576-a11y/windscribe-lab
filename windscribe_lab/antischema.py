@@ -1,6 +1,6 @@
 """Independent reader for Windscribe's public EngineSettings serialization.
 
-Schema: Desktop-App v2.24.13 / v2.25.8, enginesettings.cpp and nested types. No offset
+Schema: Desktop-App v2.24.13 / v2.25.8 / v2.26.7, enginesettings.cpp and nested types. No offset
 searches: consume and validate the stream, retaining untouched bytes verbatim.
 Decrypted settings can contain proxy/DNS credentials: never log or persist them.
 """
@@ -211,7 +211,8 @@ class EngineDocument:
         r.version(); r.boolean(); r.string()  # Legacy API resolution
         r.version(); r.integer(); r.string(); r.uint(); r.string(); r.string()  # Proxy
         r.version(); r.boolean(); r.integer()  # Packet size
-        r.version(); r.boolean(); r.string(); r.boolean(); r.interface()  # MAC spoofing
+        # 2.26.7 still serializes the legacy MAC spoofing placeholder and interfaces.
+        r.version(); r.boolean(); r.string(); r.boolean(); r.interface()
         for _ in range(r.count()):
             r.interface()
         r.integer(); r.integer(); r.string(); r.boolean()  # DNS policy, adapter, config path, keepalive

@@ -34,9 +34,9 @@ Enable **Options → Randomize test order** to shuffle the selected server, prot
 
 Open **Test setup → Anti-censorship** to compare **Protocol Tweaks**, **Amnezia configuration**, **Server Routing** and **Large TLS**. Enable **Test these settings** and add the combinations you want. **Use current** adds your current values. Check the test count before choosing **All combinations**.
 
-Automatic settings changes support **Windscribe 2.24.13 and 2.25.8**. Other versions can use server/protocol/port testing where their CLI is compatible, with settings configured manually in Windscribe. Unknown settings versions remain blocked until their serialization is verified.
+Automatic settings changes support **Windscribe 2.24.13, 2.25.8 and 2.26.7**. Other versions can use server/protocol/port testing where their CLI is compatible, with settings configured manually in Windscribe. Unknown settings versions remain blocked until their serialization is verified.
 
-Version 1.5.3 recognizes both CLI status formats, including connection checks, network interference, and VPN/public IP labels. It also handles the usage instructions appended to the 2.25.8 Amnezia preset list. The settings adapter was checked against the [official 2.25.8 source](https://github.com/Windscribe/Desktop-App/tree/v2.25.8/src/client/client-common/types); its serialized settings format is unchanged from 2.24.13. Recovery backups record the installed version and can be restored between these two verified versions while preserving unrelated current preferences.
+Lab reads preset names from the installed client. If a Windscribe update renames a preset used in a saved session, select the current preset in Test setup and start a new run. Sessions using unchanged presets can be resumed from History. The [2.26.7 settings format](https://github.com/Windscribe/Desktop-App/blob/v2.26.7/src/client/client-common/types/enginesettings.cpp) retains the legacy fields used by earlier supported versions.
 
 Settings changes restart Windscribe. For continuous firewall protection during restarts, use **Always On** in Windscribe. Original connection restoration is enabled by default. Settings are restored on pause or completion unless a working route is deliberately kept connected.
 

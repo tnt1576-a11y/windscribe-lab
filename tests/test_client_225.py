@@ -90,7 +90,7 @@ def test_unknown_preset_responses_are_rejected(output):
         parse_presets(output)
 
 
-@pytest.mark.parametrize("version", [(2, 24, 13), (2, 25, 8)])
+@pytest.mark.parametrize("version", [(2, 24, 13), (2, 25, 8), (2, 26, 7)])
 @pytest.mark.parametrize("mode", ["Auto", "Enabled", "Disabled"])
 def test_supported_versions_apply_and_restore_with_fresh_controller(tmp_path, version, mode):
     ctrl, registry, host, cli = controller(tmp_path)
@@ -134,17 +134,21 @@ def test_unknown_update_keeps_recovery_and_does_not_write(tmp_path):
     assert ctrl.path.read_bytes() == backup and registry.writes == 0 and host.stops == 0
 
 
-def test_discovery_reports_actual_supported_version(tmp_path, qapp):
+@pytest.mark.parametrize("version", [(2, 25, 8), (2, 26, 7)])
+def test_discovery_reports_actual_supported_version(tmp_path, qapp, version):
     ctrl, registry, host, cli = controller(tmp_path)
-    host.version = lambda: (2, 25, 8)
+    host.version = lambda: version
     cli.ports = lambda: {"wireguard": [443]}
-    cli.command = lambda *args: "\n".join(KNOWN_PRESETS) + "\n\n" + PRESET_HELP
+    presets = KNOWN_PRESETS.copy()
+    if version == (2, 26, 7):
+        presets[7:9] = ["H - Iran 6 Nov 2026", "I - Iran Legacy"]
+    cli.command = lambda *args: "\n".join(presets) + "\n\n" + PRESET_HELP
     payloads = []
     discovery = Discovery("synthetic")
     discovery.ready.connect(payloads.append)
     with patch("windscribe_lab.engine.Client", return_value=cli), patch("windscribe_lab.engine.SettingsController", return_value=ctrl):
         discovery.run()
-    assert payloads[0]["anti_version"] == "2.25.8"
-    assert payloads[0]["anti_presets"] == KNOWN_PRESETS
+    assert payloads[0]["anti_version"] == ".".join(map(str, version))
+    assert payloads[0]["anti_presets"] == presets
     assert payloads[0]["anti_current"] == asdict(EngineDocument.from_registry(registry.read()).current)
     assert registry.writes == 0 and host.stops == 0

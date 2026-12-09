@@ -15,8 +15,8 @@ from .antischema import AntiCensorship, EngineDocument, SettingsError, encrypt
 
 # These release tags share the EngineSettings and nested serialization schema.
 # Keep unknown versions blocked until their serialization has been reviewed.
-SUPPORTED_VERSIONS = frozenset(((2, 24, 13), (2, 25, 8)))
-SUPPORTED_VERSION_TEXT = "2.24.13 and 2.25.8"
+SUPPORTED_VERSIONS = ((2, 24, 13), (2, 25, 8), (2, 26, 7))
+SUPPORTED_VERSION_TEXT = ", ".join(".".join(map(str, version)) for version in SUPPORTED_VERSIONS)
 PRESET_HELP = ("To use a preset, open Preferences > Connection > Anti-Censorship Settings in the app,\n"
                "set Protocol Tweaks to Enabled, and choose the preset under Amnezia Config.")
 REGISTRY_PATH = r"Software\Windscribe\Windscribe2"
